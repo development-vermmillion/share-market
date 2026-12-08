@@ -56,12 +56,12 @@ export function CallCard({
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             {href ? (
-              <Link href={href} className="truncate text-lg font-semibold text-strong hover:text-gain">{name}</Link>
+              <Link href={href} className="tap -my-2 truncate py-2 text-lg font-semibold text-strong hover:text-gain">{name}</Link>
             ) : (
               <h3 className="truncate text-lg font-semibold">{name}</h3>
             )}
             {onStar && (
-              <button onClick={onStar} aria-label={star ? `Remove ${name} from watchlist` : `Add ${name} to watchlist`} className="text-faint transition hover:text-amber-500">
+              <button onClick={onStar} aria-label={star ? `Remove ${name} from watchlist` : `Add ${name} to watchlist`} className="tap -my-2 justify-center px-1.5 text-faint transition hover:text-amber-500">
                 <Star size={16} className={star ? "fill-amber-400 text-amber-400" : ""} />
               </button>
             )}
@@ -79,7 +79,7 @@ export function CallCard({
       <p className="mt-2 text-sm text-ink"><b className={tone[c.action].text}>Why: </b>{c.why}</p>
       <Levels c={c} />
       {href && (
-        <Link href={href} className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-gain hover:underline">
+        <Link href={href} className="tap -mb-1 mt-2 gap-1.5 text-sm font-semibold text-gain hover:underline">
           <CandlestickChart size={15} />View chart
         </Link>
       )}

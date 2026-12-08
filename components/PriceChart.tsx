@@ -210,7 +210,7 @@ export function PriceChart({ kind, symbol, title, levels }: { kind: ChartKind; s
             <button onClick={() => setStyle("line")} aria-pressed={style === "line"} className={`seg-btn ${style === "line" ? "seg-on" : ""}`} title="Line"><LineChart size={15} /><span className="sr-only sm:not-sr-only sm:ml-1">Line</span></button>
             <button onClick={() => setStyle("candles")} aria-pressed={style === "candles"} className={`seg-btn ${style === "candles" ? "seg-on" : ""}`} title="Candles"><CandlestickChart size={15} /><span className="sr-only sm:not-sr-only sm:ml-1">Candles</span></button>
           </div>
-          <button onClick={load} className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-surface hover:text-strong" aria-label="Reload chart">
+          <button onClick={load} className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface hover:text-strong" aria-label="Reload chart">
             <RefreshCw size={15} className={loading ? "animate-spin motion-reduce:animate-none" : ""} />
           </button>
         </div>

@@ -71,3 +71,12 @@ h1, h2, h3 { color: var(--color-strong); }
 .seg { @apply inline-flex rounded-lg border border-line bg-surface p-0.5; }
 .seg-btn { @apply inline-flex min-h-8 items-center justify-center rounded-md px-2.5 text-xs font-semibold text-muted transition hover:text-strong; }
 .seg-on { @apply bg-panel text-gain shadow-sm; }
+
+/* Finger-sized targets on touch screens (about 44px, the usual minimum). Mouse layouts are unchanged. */
+@media (pointer: coarse), (max-width: 1023px) {
+  .chip { min-height: 44px; }
+  .seg-btn { min-height: 40px; min-width: 40px; }
+  .tap { min-height: 44px; }
+  .btn { min-height: 44px; }
+}
+.tap { @apply inline-flex items-center; }

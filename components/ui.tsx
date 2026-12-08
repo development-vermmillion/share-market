@@ -98,7 +98,7 @@ export function TopPick({ x, rank }: { x: StockSignal; rank: number }) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="text-xs text-muted">{x.sig.side === "neutral" ? `#${rank} most ${buy ? "rising" : "falling"} (no confirmed signal)` : `#${rank} strongest ${buy ? "buying" : "selling"}`}</div>
-          <Link href={chartHref("stock", x.s)} className="block text-lg font-semibold text-strong hover:text-gain">{x.s}</Link>
+          <Link href={chartHref("stock", x.s)} className="tap -my-2 py-2 text-lg font-semibold text-strong hover:text-gain">{x.s}</Link>
           <div className="text-sm text-muted num">₹{inr(x.last)}</div>
         </div>
         <div className="text-right">
@@ -119,13 +119,40 @@ export function SignalTable({ rows, empty = "No stocks to show." }: { rows: Stoc
   const [open, setOpen] = useState<string | null>(null);
   if (!rows.length) return <p className="py-6 text-center text-sm text-muted">{empty}</p>;
   return (
-    <div className="-mx-2 overflow-x-auto">
+    <>
+    <ul className="divide-y divide-line sm:hidden">
+      {rows.map((x) => {
+        const isOpen = open === x.s;
+        return (
+          <li key={x.s}>
+            <button className="flex min-h-14 w-full items-center justify-between gap-3 py-2.5 text-left" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : x.s)}>
+              <span className="min-w-0">
+                <span className="flex items-center gap-1 font-semibold text-strong"><ChevronDown size={14} className={`transition ${isOpen ? "rotate-180" : ""}`} />{x.s}</span>
+                <span className="block text-sm text-muted num">₹{inr(x.last)} <span className={x.pct >= 0 ? "text-gain" : "text-loss"}>{pct(x.pct)}</span></span>
+              </span>
+              <span className="flex shrink-0 items-center gap-3">
+                <span className="text-right text-xs text-muted">Volume<span className="block text-sm"><VolumeTag x={x} /></span></span>
+                <SignalBadge x={x} />
+              </span>
+            </button>
+            {isOpen && (
+              <div className="mb-3 rounded-xl bg-surface px-3 py-3">
+                <div className="mb-1 text-xs font-semibold text-muted">Why: {x.sig.label}{x.sig.side !== "neutral" ? `, ${x.sig.confidence.toLowerCase()} confidence` : ""}{x.sig.oiLabel ? ` · ${x.sig.oiLabel}` : ""}</div>
+                <ul className="list-disc space-y-0.5 pl-5 text-sm text-ink">{x.sig.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+                <Link href={chartHref("stock", x.s)} className="tap mt-1 text-sm font-semibold text-gain hover:underline">View {x.s} chart →</Link>
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+    <div className="-mx-2 hidden overflow-x-auto sm:block">
       <table className="w-full text-sm">
         <thead>
           <tr className="text-left">
             <th className="th">Stock</th>
             <th className="th text-right">Price ₹</th>
-            <th className="th text-right">Today</th>
+            <th className="th hidden text-right sm:table-cell">Today</th>
             <th className="th text-right" title="Volume compared with usual">Volume</th>
             <th className="th hidden sm:table-cell">Day range</th>
             <th className="th">Signal</th>
@@ -138,6 +165,7 @@ export function SignalTable({ rows, empty = "No stocks to show." }: { rows: Stoc
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 
@@ -146,12 +174,12 @@ function FragmentRow({ x, open, toggle }: { x: StockSignal; open: boolean; toggl
     <>
       <tr className="cursor-pointer border-t border-line transition-colors hover:bg-surface" onClick={toggle}>
         <td className="px-2 py-3">
-          <button className="flex items-center gap-1 font-semibold text-strong" aria-expanded={open} onClick={(e) => { e.stopPropagation(); toggle(); }}>
+          <button className="tap -my-2 gap-1 py-2 font-semibold text-strong" aria-expanded={open} onClick={(e) => { e.stopPropagation(); toggle(); }}>
             <ChevronDown size={14} className={`transition ${open ? "rotate-180" : ""}`} />{x.s}
           </button>
         </td>
-        <td className="px-2 py-3 text-right num">{inr(x.last)}</td>
-        <td className={`px-2 py-3 text-right num font-medium ${x.pct >= 0 ? "text-gain" : "text-loss"}`}>{pct(x.pct)}</td>
+        <td className="px-2 py-3 text-right num">{inr(x.last)}<div className={`text-xs font-medium sm:hidden ${x.pct >= 0 ? "text-gain" : "text-loss"}`}>{pct(x.pct)}</div></td>
+        <td className={`hidden px-2 py-3 text-right num font-medium sm:table-cell ${x.pct >= 0 ? "text-gain" : "text-loss"}`}>{pct(x.pct)}</td>
         <td className="px-2 py-3 text-right"><VolumeTag x={x} /></td>
         <td className="hidden px-2 py-3 sm:table-cell"><RangeBar x={x} /></td>
         <td className="px-2 py-3"><SignalBadge x={x} /></td>
@@ -163,7 +191,7 @@ function FragmentRow({ x, open, toggle }: { x: StockSignal; open: boolean; toggl
             <ul className="list-disc space-y-0.5 pl-5 text-sm text-ink">
               {x.sig.reasons.map((r) => <li key={r}>{r}</li>)}
             </ul>
-            <Link href={chartHref("stock", x.s)} className="mt-2 inline-block text-sm font-semibold text-gain hover:underline">View {x.s} chart →</Link>
+            <Link href={chartHref("stock", x.s)} className="tap mt-1 text-sm font-semibold text-gain hover:underline">View {x.s} chart →</Link>
           </td>
         </tr>
       )}

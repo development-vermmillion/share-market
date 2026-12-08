@@ -79,10 +79,10 @@ export default function MarketOverview() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title={<span className="flex items-center gap-2"><TrendingUp className="text-gain" size={20} />Strongest buying right now</span>} hint="Top 3 from the 10 stocks with the most buying pressure." action={<Link className="text-sm font-medium text-gain" href="/signals">See all 10</Link>}>
+        <Card title={<span className="flex items-center gap-2"><TrendingUp className="text-gain" size={20} />Strongest buying right now</span>} hint="Top 3 from the 10 stocks with the most buying pressure." action={<Link className="tap text-sm font-medium text-gain" href="/signals">See all 10</Link>}>
           <div className="grid gap-3">{data.top3Buy.map((x, i) => <TopPick key={x.s} x={x} rank={i + 1} />)}</div>
         </Card>
-        <Card title={<span className="flex items-center gap-2"><TrendingDown className="text-loss" size={20} />Strongest selling right now</span>} hint="Top 3 from the 10 stocks with the most selling pressure." action={<Link className="text-sm font-medium text-gain" href="/signals">See all 10</Link>}>
+        <Card title={<span className="flex items-center gap-2"><TrendingDown className="text-loss" size={20} />Strongest selling right now</span>} hint="Top 3 from the 10 stocks with the most selling pressure." action={<Link className="tap text-sm font-medium text-gain" href="/signals">See all 10</Link>}>
           <div className="grid gap-3">{data.top3Sell.map((x, i) => <TopPick key={x.s} x={x} rank={i + 1} />)}</div>
         </Card>
       </div>

@@ -89,7 +89,7 @@ function Charts() {
           <form onSubmit={(e) => { e.preventDefault(); pick(); }} className="flex items-center gap-2">
             <div className="relative">
               <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
-              <input list="mp-chart-symbols" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Any stock, e.g. RELIANCE"
+              <input list="mp-chart-symbols" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a stock"
                 aria-label="Chart a stock" className="w-56 rounded-lg border border-line bg-panel py-2 pl-9 pr-3 text-base outline-none focus:border-gain sm:text-sm" />
             </div>
             <datalist id="mp-chart-symbols">{[...stocks.keys()].sort().map((s) => <option key={s} value={s} />)}</datalist>

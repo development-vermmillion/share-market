@@ -82,10 +82,10 @@ export default function Indices() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Biggest gainers in this index">
-          <ul className="space-y-2 text-sm">{sorted.slice(0, 5).map((x) => <li key={x.s} className="flex justify-between"><Link href={chartHref("stock", x.s)} className="font-bold text-strong hover:text-gain">{x.s}</Link><span className="num">₹{inr(x.last)} <span className="text-gain">{pct(x.pct)}</span></span></li>)}</ul>
+          <ul className="space-y-1 text-sm">{sorted.slice(0, 5).map((x) => <li key={x.s} className="flex justify-between"><Link href={chartHref("stock", x.s)} className="tap -my-2 py-2 font-bold text-strong hover:text-gain">{x.s}</Link><span className="num">₹{inr(x.last)} <span className="text-gain">{pct(x.pct)}</span></span></li>)}</ul>
         </Card>
         <Card title="Biggest losers in this index">
-          <ul className="space-y-2 text-sm">{sorted.slice(-5).reverse().map((x) => <li key={x.s} className="flex justify-between"><Link href={chartHref("stock", x.s)} className="font-bold text-strong hover:text-gain">{x.s}</Link><span className="num">₹{inr(x.last)} <span className="text-loss">{pct(x.pct)}</span></span></li>)}</ul>
+          <ul className="space-y-1 text-sm">{sorted.slice(-5).reverse().map((x) => <li key={x.s} className="flex justify-between"><Link href={chartHref("stock", x.s)} className="tap -my-2 py-2 font-bold text-strong hover:text-gain">{x.s}</Link><span className="num">₹{inr(x.last)} <span className="text-loss">{pct(x.pct)}</span></span></li>)}</ul>
         </Card>
       </div>
 
@@ -96,7 +96,7 @@ export default function Indices() {
             <tbody>
               {all.map((i) => (
                 <tr key={i.name} className="border-t border-line">
-                  <td className="px-2 py-2"><Link href={chartHref("index", i.name)} className="hover:text-gain">{shortIndex(i.name)}</Link></td>
+                  <td className="px-2 py-2"><Link href={chartHref("index", i.name)} className="tap -my-2 py-2 hover:text-gain">{shortIndex(i.name)}</Link></td>
                   <td className="px-2 py-2 text-right num">{inr(i.last)}</td>
                   <td className={`px-2 py-2 text-right num ${i.pct >= 0 ? "text-gain" : "text-loss"}`}>{pct(i.pct)}</td>
                   <td className="px-2 py-2"><div className="relative h-2.5 rounded-full bg-surface"><div className={`absolute top-0 h-2.5 rounded-full ${i.pct >= 0 ? "left-1/2 bg-gain" : "right-1/2 bg-loss"}`} style={{ width: `${(Math.abs(i.pct) / am) * 50}%` }} /></div></td>

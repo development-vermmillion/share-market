@@ -49,7 +49,7 @@ function DataBadge() {
       </span>
       <button
         onClick={refresh}
-        className="grid h-9 w-9 place-items-center rounded-full text-muted transition hover:bg-surface hover:text-strong"
+        className="grid h-11 w-11 place-items-center rounded-full text-muted transition hover:bg-surface hover:text-strong"
         aria-label="Refresh now"
       >
         <RefreshCw size={16} className={loading ? "animate-spin motion-reduce:animate-none" : ""} />
@@ -60,7 +60,7 @@ function DataBadge() {
 
 function Logo() {
   return (
-    <Link href="/" className="flex items-center gap-2" aria-label="Market Pulse home">
+    <Link href="/" className="flex min-h-11 items-center gap-2" aria-label="Market Pulse home">
       <span className="grid h-8 w-8 place-items-center rounded-full bg-gain text-white"><Activity size={17} strokeWidth={2.5} /></span>
       <span className="whitespace-nowrap text-base font-semibold tracking-tight text-strong sm:text-lg">Market Pulse</span>
       <span className="hidden rounded-md bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-muted sm:inline">NSE</span>
@@ -101,17 +101,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
             <DataBadge />
-            <button onClick={() => toggle(!dark)} className="grid h-9 w-9 place-items-center rounded-full text-muted transition hover:bg-surface hover:text-strong" aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}>
+            <button onClick={() => toggle(!dark)} className="grid h-11 w-11 place-items-center rounded-full text-muted transition hover:bg-surface hover:text-strong" aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}>
               {dark ? <Sun size={17} /> : <Moon size={17} />}
             </button>
           </div>
         </div>
-        <nav className="mx-auto hidden max-w-[1240px] gap-7 px-4 sm:px-6 md:flex" aria-label="Sections">
+        <nav className="mx-auto hidden max-w-[1240px] gap-4 overflow-x-auto px-4 sm:px-6 md:flex lg:gap-7" aria-label="Sections">
           {NAV.map(({ href, label }) => {
             const on = path === href;
             return (
               <Link key={href} href={href} aria-current={on ? "page" : undefined}
-                className={`relative py-3 text-[15px] transition ${on ? "font-semibold text-gain" : "font-medium text-muted hover:text-strong"}`}>
+                className={`relative shrink-0 whitespace-nowrap py-3 text-sm transition lg:text-[15px] ${on ? "font-semibold text-gain" : "font-medium text-muted hover:text-strong"}`}>
                 {label}
                 {on && <span className="absolute inset-x-0 -bottom-px h-[3px] rounded-t bg-gain" />}
               </Link>

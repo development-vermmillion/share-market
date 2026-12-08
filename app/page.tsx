@@ -133,7 +133,7 @@ export default function Home() {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">My watchlist</h2>
           <form onSubmit={(e) => { e.preventDefault(); addFromSearch(); }} className="flex items-center gap-2">
-            <input list="mp-symbols" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Add a stock, e.g. TCS"
+            <input list="mp-symbols" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Add a stock"
               className="w-44 rounded-lg border border-line bg-panel px-3 py-2 text-base outline-none focus:border-gain sm:text-sm" aria-label="Add a stock to the watchlist" />
             <datalist id="mp-symbols">{symbols.map((s) => <option key={s} value={s} />)}</datalist>
             <button className="btn gap-1 px-3"><Plus size={16} />Add</button>

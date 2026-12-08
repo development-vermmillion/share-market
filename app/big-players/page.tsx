@@ -39,7 +39,20 @@ export default function BigPlayers() {
       <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
         <Card title="Bulk and block deals" hint="Large trades NSE reports with the buyer's or seller's name. Bulk: over 0.5% of a company's shares in a day. Block: one trade of ₹10 crore or more.">
           {data.deals.length ? (
-            <div className="-mx-2 overflow-x-auto">
+            <>
+            <ul className="divide-y divide-line sm:hidden">
+              {data.deals.slice(0, 20).map((d, i) => (
+                <li key={i} className="py-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div><div className="font-semibold">{d.s}</div><div className="text-xs text-muted">{d.type} · {d.date}</div></div>
+                    <span className={`pill ${d.side === "Buy" ? "bg-gain text-white" : "bg-loss text-white"}`}>{d.side === "Buy" ? "Bought" : "Sold"}</span>
+                  </div>
+                  <div className="mt-1 text-sm text-muted">{d.client}</div>
+                  <div className="mt-1 flex flex-wrap gap-x-4 text-sm num"><span>{inr(d.qty, 0)} shares</span><span>at ₹{inr(d.price)}</span><b>{crore((d.qty * d.price) / 1e7)}</b></div>
+                </li>
+              ))}
+            </ul>
+            <div className="-mx-2 hidden overflow-x-auto sm:block">
               <table className="w-full text-sm">
                 <thead><tr className="text-left"><th className="th">Stock</th><th className="th">Who</th><th className="th">Action</th><th className="th text-right">Shares</th><th className="th text-right">Price ₹</th><th className="th text-right">Value</th></tr></thead>
                 <tbody>
@@ -56,6 +69,7 @@ export default function BigPlayers() {
                 </tbody>
               </table>
             </div>
+            </>
           ) : <p className="py-6 text-center text-sm text-muted">No bulk or block deals reported yet today. Bulk deals usually appear after the close.</p>}
         </Card>
 
