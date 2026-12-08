@@ -63,6 +63,23 @@ const detail = new Map<string, { at: number; bq: number | null; sq: number | nul
 
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 /** "06-Dec-2026 15:30:00" or "06-DEC-2026 EOD" -> "2026-12-06"; null if it doesn't look like an NSE date. */
+// Stock list of an index. NSE's rebuilt site serves it from /api/NextApi (rows sit at data.data); the old
+// /api/equity-stockIndices is kept as a fallback. Returns { rows, timestamp }.
+async function indexRows(name: string): Promise<{ rows: any[]; timestamp?: string }> {
+  const enc = encodeURIComponent(name);
+  try {
+    const d: any = await nse.json(`/api/NextApi/apiClient/marketWatchApi?functionName=getIndicesData&symbol=${enc}`);
+    const inner = d?.data;
+    const rows = Array.isArray(inner?.data) ? inner.data : Array.isArray(inner) ? inner : [];
+    if (!rows.length) throw new Error("empty response");
+    return { rows, timestamp: inner?.timestamp };
+  } catch (e) {
+    try {
+      const d: any = await nse.json(`/api/equity-stockIndices?index=${enc}`);
+      return { rows: d.data ?? [], timestamp: d?.timestamp };
+    } catch { throw e; }
+  }
+}
 function parseNseDate(v: unknown): string | null {
   const m = /^(\d{1,2})-([A-Za-z]{3})-(\d{4})/.exec(String(v ?? "").trim());
   const mi = m ? MONTHS.indexOf(m[2].toUpperCase()) : -1;
@@ -124,7 +141,9 @@ export async function buildLive(): Promise<Snapshot> {
       try { d = await nse.json("/api/allIndices"); } catch { throw e; }
     }
     for (const r of d.data ?? []) {
-      const name = r.indexName ?? r.index;
+      const alias: Record<string, string> = { "NIFTY FIN SERVICE": "NIFTY FINANCIAL SERVICES", "NIFTY MID SELECT": "NIFTY MIDCAP SELECT" };
+      const name0 = r.indexName ?? r.index;
+      const name = alias[name0] ?? name0;
       const last = num(r.last) ?? 0, prev = num(r.previousClose);
       indices.push({
         name, last, chg: num(r.variation) ?? (prev != null ? +(last - prev).toFixed(2) : 0),
@@ -135,8 +154,8 @@ export async function buildLive(): Promise<Snapshot> {
     }
   });
   await step(`Stock universe (${config.universe})`, async () => {
-    const d: any = await nse.json(`/api/equity-stockIndices?index=${encodeURIComponent(config.universe)}`);
-    universe = toStocks(d.data);
+    const d = await indexRows(config.universe);
+    universe = toStocks(d.rows);
     dataDate = parseNseDate(d?.timestamp);
   });
   // On an exchange holiday the clock says "Open" but NSE still shows the last session's full-day volume,
@@ -148,8 +167,7 @@ export async function buildLive(): Promise<Snapshot> {
   if (!universe.length && !indices.length) throw new Error(status["Index levels"]?.replace(/^failed: /, "") || "NSE could not be reached");
   for (const sec of SECTIONS) {
     await step(sec.short, async () => {
-      const d: any = await nse.json(`/api/equity-stockIndices?index=${encodeURIComponent(sec.name)}`);
-      raw[sec.name] = toStocks(d.data);
+      raw[sec.name] = toStocks((await indexRows(sec.name)).rows);
     });
   }
   if (!universe.length) {
