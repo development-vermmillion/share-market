@@ -97,7 +97,7 @@ const CURL_EXIT: Record<number, string> = {
 };
 
 function curlRequest(url: string, headers: Record<string, string>, timeoutMs = 20000, ipv4 = false): Promise<Res> {
-  const args = [...(ipv4 ? ["-4"] : []), "-sS", "-i", "--compressed", "--max-time", String(Math.round(timeoutMs / 1000)), "--connect-timeout", "10"];
+  const args = [...(ipv4 ? ["-4"] : []), "-sS", "-i", "--http1.1", "--compressed", "--max-time", String(Math.round(timeoutMs / 1000)), "--connect-timeout", "10"];
   for (const [k, v] of Object.entries(headers)) if (!/^(accept-encoding|connection)$/i.test(k)) args.push("-H", `${k}: ${v}`);
   args.push(url);
   return new Promise((resolve, reject) => {
