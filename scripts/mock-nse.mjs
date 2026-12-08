@@ -102,6 +102,7 @@ let hits = 0;
 http.createServer((req, res) => {
   const u = new URL(req.url, "http://x");
   hits++;
+  if (process.env.MOCK_RESET_NODE && req.headers.connection) { req.socket.destroy(); return; } // imitates a server that drops Node-style requests
   if (process.env.MOCK_REDIRECT && u.pathname === "/") { res.writeHead(302, { Location: "http://127.0.0.1:4010/" }); return res.end(); }
   if (u.pathname === "/" || u.pathname.startsWith("/market-data")) {
     res.writeHead(200, { "Content-Type": "text/html", "Set-Cookie": ["nsit=mock123; Path=/; HttpOnly", "bm_sv=xyz; Path=/"] });

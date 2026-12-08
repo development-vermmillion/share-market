@@ -12,6 +12,8 @@ export const config = {
   detailStocks: int(process.env.NSE_DETAIL_STOCKS, 24, 0),
   requestGapMs: int(process.env.NSE_REQUEST_GAP_MS, 350, 100),
   universe: process.env.NSE_UNIVERSE || "NIFTY 200",
+  /** How to talk to NSE: "auto" tries Node first and falls back to the curl program if the connection is refused or reset. */
+  transport: (["auto", "node", "curl"].includes(process.env.NSE_TRANSPORT ?? "") ? process.env.NSE_TRANSPORT : "auto") as "auto" | "node" | "curl",
 };
 
 /** Indices that get their own analysis tab, and their option-chain symbols. */

@@ -2,6 +2,7 @@ import "server-only";
 import http from "node:http";
 import https from "node:https";
 import zlib from "node:zlib";
+import { execFile } from "node:child_process";
 import { config } from "./config";
 
 /**
@@ -79,6 +80,56 @@ function request(url: string, headers: Record<string, string>, timeoutMs = 20000
   });
 }
 
+/** The curl program (built into Windows 10+, macOS and Linux) as a second way to reach NSE. */
+let curlOk: Promise<boolean> | null = null;
+const hasCurl = () =>
+  (curlOk ??= new Promise<boolean>((r) => execFile("curl", ["--version"], { timeout: 5000 }, (e) => r(!e))));
+
+const CURL_EXIT: Record<number, string> = {
+  6: "DNS lookup failed: check the internet connection or DNS",
+  7: "could not connect: blocked network, firewall or VPN",
+  28: "timed out: blocked network, firewall or VPN",
+  35: "TLS handshake failed: a firewall, VPN or antivirus may be interfering",
+  56: "connection was reset while receiving: a firewall, VPN or antivirus closed it",
+  60: "HTTPS certificate not trusted: antivirus or a company proxy may be intercepting HTTPS",
+};
+
+function curlRequest(url: string, headers: Record<string, string>, timeoutMs = 20000): Promise<Res> {
+  const args = ["-sS", "-i", "--compressed", "--max-time", String(Math.round(timeoutMs / 1000)), "--connect-timeout", "10"];
+  for (const [k, v] of Object.entries(headers)) if (!/^(accept-encoding|connection)$/i.test(k)) args.push("-H", `${k}: ${v}`);
+  args.push(url);
+  return new Promise((resolve, reject) => {
+    execFile("curl", args, { encoding: "buffer", maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs + 5000 }, (err, stdout, stderr) => {
+      if (err) {
+        const code = typeof (err as { code?: unknown }).code === "number" ? ((err as { code: number }).code) : 0;
+        const detail = CURL_EXIT[code] || String(stderr || "").trim().split("\n").pop() || err.message;
+        return reject(new Error(`curl: ${detail}${code ? ` (exit ${code})` : ""}`));
+      }
+      // -i prints every header block (redirect/proxy blocks included); the last block belongs to the body.
+      let buf: Buffer = stdout;
+      let head = "";
+      for (;;) {
+        const i = buf.indexOf("\r\n\r\n");
+        if (i < 0 || !buf.subarray(0, 5).toString().startsWith("HTTP/")) break;
+        head = buf.subarray(0, i).toString("latin1");
+        buf = buf.subarray(i + 4);
+        if (!/^HTTP\/[\d.]+ 1\d\d/.test(head)) break;
+      }
+      const lines = head.split("\r\n");
+      const status = Number(/^HTTP\/[\d.]+ (\d{3})/.exec(lines[0] || "")?.[1] || 0);
+      const hdrs: http.IncomingHttpHeaders = {};
+      const setCookie: string[] = [];
+      for (const l of lines.slice(1)) {
+        const j = l.indexOf(":");
+        if (j < 1) continue;
+        const k = l.slice(0, j).trim().toLowerCase(), v = l.slice(j + 1).trim();
+        if (k === "set-cookie") setCookie.push(v); else hdrs[k] = v;
+      }
+      resolve({ status, headers: hdrs, body: buf, setCookie });
+    });
+  });
+}
+
 class NseClient {
   constructor(
     private base: string,
@@ -87,6 +138,7 @@ class NseClient {
   ) {}
   private cookies = new Map<string, string>();
   private warmedAt = 0;
+  private useCurl = config.transport === "curl";
   private queue: Promise<unknown> = Promise.resolve();
   private last = 0;
 
@@ -122,10 +174,22 @@ class NseClient {
     let target = url;
     for (let hop = 0; hop < 4; hop++) {
       let res: Res;
-      try {
-        res = await request(target, this.headers(accept));
-      } catch (e) {
-        throw new Error(describeNetError(e, target));
+      const hdrs = this.headers(accept);
+      if (this.useCurl) {
+        res = await curlRequest(target, hdrs);
+      } else {
+        try {
+          res = await request(target, hdrs);
+        } catch (e) {
+          const first = describeNetError(e, target);
+          if (config.transport === "node" || !(await hasCurl())) throw new Error(first);
+          try {
+            res = await curlRequest(target, hdrs);
+            this.useCurl = true; // Node is being refused but curl is not: use curl from now on
+          } catch (e2) {
+            throw new Error(`${first}. Fallback ${(e2 as Error).message}`);
+          }
+        }
       }
       this.keepCookies(res.setCookie);
       const loc = res.headers.location;
@@ -185,13 +249,13 @@ class NseClient {
   }
 
   /** One test request for the health page: shows exactly what happens between this machine and NSE. */
-  probe(): Promise<{ url: string; ok: boolean; status?: number; ms: number; cookies?: number; error?: string }> {
+  probe(): Promise<{ url: string; transport?: string; ok: boolean; status?: number; ms: number; cookies?: number; error?: string }> {
     return this.run(async () => {
       const url = this.base + "/";
       const t0 = Date.now();
       try {
         const res = await this.raw(url, "text/html,application/xhtml+xml");
-        return { url, ok: res.status >= 200 && res.status < 300, status: res.status, ms: Date.now() - t0, cookies: res.setCookie.length };
+        return { url, transport: this.useCurl ? "curl" : "node", ok: res.status >= 200 && res.status < 300, status: res.status, ms: Date.now() - t0, cookies: res.setCookie.length };
       } catch (e) {
         return { url, ok: false, ms: Date.now() - t0, error: (e as Error).message };
       }

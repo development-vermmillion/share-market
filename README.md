@@ -120,6 +120,7 @@ Check the data feed at `GET /api/health`. It shows the data mode, last refresh, 
 | `NEXT_PUBLIC_REFRESH_SECONDS` | `60` | How often the browser asks for new data. **Set at build time** (it is compiled into the page) |
 | `NSE_DETAIL_STOCKS` | `24` | Candidates that get order-book, delivery and futures checks |
 | `NSE_REQUEST_GAP_MS` | `350` | Minimum gap between NSE requests |
+| `NSE_TRANSPORT` | `auto` | `auto` = Node, then the `curl` program if Node is reset or refused; `node`; `curl` |
 | `NSE_UNIVERSE` | `NIFTY 200` | Index whose stocks feed the top-10 lists (e.g. `NIFTY 500`) |
 | `NSE_BASE_URL`, `NSE_ARCHIVE_URL`, `NSE_CHART_URL` | NSE | Testing only: point at the mock server |
 
@@ -133,6 +134,7 @@ Open **http://localhost:3000/api/health?probe=1**. The `probe` part makes one te
 | `ECONNRESET` / connection reset | NSE, a firewall, a VPN or antivirus closed the connection. Turn off the VPN, try another network (home Wi-Fi or a phone hotspot), and pause HTTPS scanning in antivirus. |
 | `ETIMEDOUT` / no answer | The network blocks or drops the connection. Same checks as above. |
 | `UNABLE_TO_VERIFY_LEAF_SIGNATURE` or other certificate errors | A company proxy or antivirus is replacing HTTPS certificates. Export its root certificate and start with `NODE_EXTRA_CA_CERTS=/path/to/cert.pem npm start`. |
+| `ECONNRESET` on every try | Some networks and NSE servers drop Node's connection style but allow `curl`. With the default `NSE_TRANSPORT=auto` the app already retries with `curl` and shows `probe.transport: "curl"` when it did. Force it with `NSE_TRANSPORT=curl npm start`. |
 | `HTTP 403` | NSE refused the request. This is common from cloud, VPN and data-centre IPs. Use a normal home or office connection. |
 | `probe.ok: true` but `status` shows failed sources | NSE is reachable but changed one endpoint. The failing source names are listed under `status`. |
 
