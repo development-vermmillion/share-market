@@ -116,11 +116,20 @@ export async function buildLive(): Promise<Snapshot> {
   const oc: Record<string, OptionInfo> = {};
 
   await step("Index levels", async () => {
-    const d: any = await nse.json("/api/allIndices");
+    // NSE's rebuilt site serves index levels from /api/NextApi; the old /api/allIndices is kept as a fallback.
+    let d: any;
+    try {
+      d = await nse.json("/api/NextApi/apiClient?functionName=getIndexData&&type=All");
+    } catch (e) {
+      try { d = await nse.json("/api/allIndices"); } catch { throw e; }
+    }
     for (const r of d.data ?? []) {
+      const name = r.indexName ?? r.index;
+      const last = num(r.last) ?? 0, prev = num(r.previousClose);
       indices.push({
-        name: r.index, last: num(r.last) ?? 0, chg: num(r.variation) ?? 0, pct: num(r.percentChange) ?? 0,
-        open: num(r.open), high: num(r.high), low: num(r.low), prev: num(r.previousClose),
+        name, last, chg: num(r.variation) ?? (prev != null ? +(last - prev).toFixed(2) : 0),
+        pct: num(r.percChange ?? r.percentChange) ?? 0,
+        open: num(r.open), high: num(r.high), low: num(r.low), prev,
         adv: num(r.advances), dec: num(r.declines), unch: num(r.unchanged),
       });
     }
