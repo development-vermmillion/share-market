@@ -4,6 +4,7 @@
 // Usage: node scripts/mock-nse.mjs  (port 4010), then run the app with
 //        NSE_BASE_URL=http://localhost:4010 NSE_ARCHIVE_URL=http://localhost:4010
 import http from "node:http";
+import zlib from "node:zlib";
 
 const SYMS = ["RELIANCE", "HDFCBANK", "ICICIBANK", "INFY", "TCS", "SBIN", "AXISBANK", "KOTAKBANK", "ITC", "LT", "TATASTEEL", "WIPRO", "HCLTECH", "BAJFINANCE", "PNB", "CANBK", "BANKBARODA", "TECHM", "MARUTI", "SUNPHARMA"];
 let seed = 7;
@@ -111,8 +112,14 @@ http.createServer((req, res) => {
   const fn = routes[u.pathname];
   if (fn) {
     if (!/nsit=mock123/.test(req.headers.cookie || "")) { res.writeHead(401); return res.end("{}"); }
+    // Like NSE, answer compressed when the client accepts it.
+    const body = JSON.stringify(fn(u.searchParams));
+    if (/gzip/.test(req.headers["accept-encoding"] || "")) {
+      res.writeHead(200, { "Content-Type": "application/json", "Content-Encoding": "gzip" });
+      return res.end(zlib.gzipSync(body));
+    }
     res.writeHead(200, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify(fn(u.searchParams)));
+    return res.end(body);
   }
   res.writeHead(404); res.end("not found");
 }).listen(4010, () => console.log("mock NSE on :4010"));

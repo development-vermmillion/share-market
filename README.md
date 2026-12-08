@@ -123,6 +123,22 @@ Check the data feed at `GET /api/health`. It shows the data mode, last refresh, 
 | `NSE_UNIVERSE` | `NIFTY 200` | Index whose stocks feed the top-10 lists (e.g. `NIFTY 500`) |
 | `NSE_BASE_URL`, `NSE_ARCHIVE_URL`, `NSE_CHART_URL` | NSE | Testing only: point at the mock server |
 
+## Troubleshooting: the app shows "Sample data"
+
+Open **http://localhost:3000/api/health?probe=1**. The `probe` part makes one test request to NSE and the answer says what happened:
+
+| `probe.error` / `lastError` | Meaning and fix |
+|---|---|
+| `ENOTFOUND` / DNS lookup failed | No internet or DNS problem on this machine. Check the connection, then try `ping www.nseindia.com`. |
+| `ECONNRESET` / connection reset | NSE, a firewall, a VPN or antivirus closed the connection. Turn off the VPN, try another network (home Wi-Fi or a phone hotspot), and pause HTTPS scanning in antivirus. |
+| `ETIMEDOUT` / no answer | The network blocks or drops the connection. Same checks as above. |
+| `UNABLE_TO_VERIFY_LEAF_SIGNATURE` or other certificate errors | A company proxy or antivirus is replacing HTTPS certificates. Export its root certificate and start with `NODE_EXTRA_CA_CERTS=/path/to/cert.pem npm start`. |
+| `HTTP 403` | NSE refused the request. This is common from cloud, VPN and data-centre IPs. Use a normal home or office connection. |
+| `probe.ok: true` but `status` shows failed sources | NSE is reachable but changed one endpoint. The failing source names are listed under `status`. |
+
+Behind a company proxy? With Node 22.21 or newer start with `NODE_USE_ENV_PROXY=1 HTTPS_PROXY=http://proxy:port npm start`.
+`/api/health` lists which proxy and certificate variables the server can see (`proxyEnv`) and the Node version (`node`).
+
 ## Deploy
 
 **Any Linux server (recommended: a small VPS in India)**

@@ -1,4 +1,7 @@
 import "server-only";
+import http from "node:http";
+import https from "node:https";
+import zlib from "node:zlib";
 import { config } from "./config";
 
 /**
@@ -14,6 +17,67 @@ const CHART_BASE = process.env.NSE_CHART_URL || "https://charting.nseindia.com";
 export const ARCHIVE = process.env.NSE_ARCHIVE_URL || "https://nsearchives.nseindia.com";
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+
+interface Res {
+  status: number;
+  headers: http.IncomingHttpHeaders;
+  body: Buffer;
+  setCookie: string[];
+}
+
+/** Turn a low-level network error into a sentence that says what to check. */
+export function describeNetError(e: unknown, url?: string): string {
+  const err = e as { code?: string; cause?: { code?: string; message?: string }; message?: string };
+  const code = err?.code || err?.cause?.code || "";
+  const host = url ? new URL(url).host : "";
+  const hint: Record<string, string> = {
+    ENOTFOUND: `DNS lookup failed for ${host}: check the internet connection or DNS`,
+    EAI_AGAIN: `DNS lookup failed for ${host}: check the internet connection or DNS`,
+    ECONNREFUSED: `connection refused by ${host}`,
+    ECONNRESET: `connection to ${host} was reset: NSE, a firewall, VPN or antivirus closed it`,
+    EPIPE: `connection to ${host} was closed early: a firewall, VPN or antivirus may be interfering`,
+    ETIMEDOUT: `timed out connecting to ${host}: blocked network, firewall or VPN`,
+    ENETUNREACH: "network unreachable: check the internet connection",
+    EHOSTUNREACH: "host unreachable: check the internet connection",
+    CERT_HAS_EXPIRED: "certificate problem: check the computer's date and time",
+    UNABLE_TO_VERIFY_LEAF_SIGNATURE: "HTTPS certificate not trusted: antivirus or a company proxy may be intercepting HTTPS (see README: NODE_EXTRA_CA_CERTS)",
+    SELF_SIGNED_CERT_IN_CHAIN: "HTTPS certificate not trusted: antivirus or a company proxy may be intercepting HTTPS (see README: NODE_EXTRA_CA_CERTS)",
+    DEPTH_ZERO_SELF_SIGNED_CERT: "HTTPS certificate not trusted: antivirus or a company proxy may be intercepting HTTPS (see README: NODE_EXTRA_CA_CERTS)",
+    ERR_TLS_CERT_ALTNAME_INVALID: "HTTPS certificate does not match the site: a proxy may be intercepting HTTPS",
+  };
+  const base = hint[code] || err?.cause?.message || err?.message || "request failed";
+  return code && !base.includes(code) ? `${code}: ${base}` : base;
+}
+
+function request(url: string, headers: Record<string, string>, timeoutMs = 20000): Promise<Res> {
+  return new Promise((resolve, reject) => {
+    let u: URL;
+    try { u = new URL(url); } catch (e) { return reject(e); }
+    const mod = u.protocol === "http:" ? http : https;
+    const req = mod.request(
+      { protocol: u.protocol, hostname: u.hostname, port: u.port || undefined, path: u.pathname + u.search, method: "GET", headers },
+      (res) => {
+        const enc = String(res.headers["content-encoding"] || "").toLowerCase();
+        const stream: NodeJS.ReadableStream =
+          enc === "gzip" ? res.pipe(zlib.createGunzip())
+          : enc === "br" ? res.pipe(zlib.createBrotliDecompress())
+          : enc === "deflate" ? res.pipe(zlib.createInflate())
+          : res;
+        const chunks: Buffer[] = [];
+        stream.on("data", (c: Buffer) => chunks.push(c));
+        stream.on("error", reject);
+        stream.on("end", () => {
+          clearTimeout(timer);
+          resolve({ status: res.statusCode || 0, headers: res.headers, body: Buffer.concat(chunks), setCookie: res.headers["set-cookie"] || [] });
+        });
+      },
+    );
+    const timer = setTimeout(() => req.destroy(Object.assign(new Error(`no answer within ${timeoutMs / 1000}s`), { code: "ETIMEDOUT" })), timeoutMs);
+    req.on("error", (e) => { clearTimeout(timer); reject(e); });
+    req.end();
+  });
+}
 
 class NseClient {
   constructor(
@@ -31,36 +95,54 @@ class NseClient {
       "User-Agent": UA,
       Accept: accept,
       "Accept-Language": "en-IN,en;q=0.9",
+      "Accept-Encoding": "gzip, deflate, br",
+      Connection: "keep-alive",
       Referer: this.referer,
+      "Sec-Fetch-Dest": accept.startsWith("text/html") ? "document" : "empty",
+      "Sec-Fetch-Mode": accept.startsWith("text/html") ? "navigate" : "cors",
+      "Sec-Fetch-Site": "same-origin",
     };
     if (this.cookies.size) h.Cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
     return h;
   }
 
-  private keepCookies(res: Response) {
-    const list = typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [];
-    for (const c of list) {
+  private keepCookies(setCookie: string[]) {
+    for (const c of setCookie) {
       const [pair] = c.split(";");
       const i = pair.indexOf("=");
       if (i > 0) this.cookies.set(pair.slice(0, i).trim(), pair.slice(i + 1).trim());
     }
   }
 
-  private async raw(url: string, accept?: string) {
+  /** One GET with the gap, cookies and up to 3 redirects. Network errors become readable sentences. */
+  private async raw(url: string, accept?: string): Promise<Res> {
     const wait = this.last + config.requestGapMs - Date.now();
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     this.last = Date.now();
-    const res = await fetch(url, { headers: this.headers(accept), signal: AbortSignal.timeout(15000), cache: "no-store" });
-    this.keepCookies(res);
-    return res;
+    let target = url;
+    for (let hop = 0; hop < 4; hop++) {
+      let res: Res;
+      try {
+        res = await request(target, this.headers(accept));
+      } catch (e) {
+        throw new Error(describeNetError(e, target));
+      }
+      this.keepCookies(res.setCookie);
+      const loc = res.headers.location;
+      if ([301, 302, 303, 307, 308].includes(res.status) && loc) {
+        target = new URL(loc, target).toString();
+        continue;
+      }
+      return res;
+    }
+    throw new Error("too many redirects");
   }
 
   private async warm() {
     this.cookies.clear();
     for (const p of this.warmPaths) {
       try {
-        const r = await this.raw(this.base + p, "text/html,application/xhtml+xml");
-        await r.arrayBuffer();
+        await this.raw(this.base + p, "text/html,application/xhtml+xml");
       } catch {
         /* keep going: the API call will report the failure */
       }
@@ -80,19 +162,33 @@ class NseClient {
       if (!this.warmedAt || Date.now() - this.warmedAt > 20 * 60_000) await this.warm();
       for (let attempt = 0; attempt < 2; attempt++) {
         const res = await this.raw(this.base + path);
-        if (res.ok) {
-          const text = await res.text();
+        if (res.status >= 200 && res.status < 300) {
+          const text = res.body.toString("utf8");
           try {
             return JSON.parse(text) as T;
           } catch {
             if (attempt) throw new Error("NSE returned a page instead of data");
           }
         } else if (attempt || ![401, 403].includes(res.status)) {
-          throw new Error(`HTTP ${res.status}`);
+          throw new Error(res.status === 403 ? "HTTP 403: NSE refused this request (often blocked for cloud, VPN or data-centre IPs)" : `HTTP ${res.status}`);
         }
         await this.warm();
       }
       throw new Error("NSE request failed");
+    });
+  }
+
+  /** One test request for the health page: shows exactly what happens between this machine and NSE. */
+  probe(): Promise<{ url: string; ok: boolean; status?: number; ms: number; cookies?: number; error?: string }> {
+    return this.run(async () => {
+      const url = this.base + "/";
+      const t0 = Date.now();
+      try {
+        const res = await this.raw(url, "text/html,application/xhtml+xml");
+        return { url, ok: res.status >= 200 && res.status < 300, status: res.status, ms: Date.now() - t0, cookies: res.setCookie.length };
+      } catch (e) {
+        return { url, ok: false, ms: Date.now() - t0, error: (e as Error).message };
+      }
     });
   }
 
@@ -102,8 +198,8 @@ class NseClient {
       if (!this.warmedAt) await this.warm();
       const res = await this.raw(url, "text/csv,*/*");
       if (res.status === 404) return null;
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return res.text();
+      if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status}`);
+      return res.body.toString("utf8");
     });
   }
 }
