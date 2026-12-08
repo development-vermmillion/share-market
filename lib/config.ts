@@ -1,0 +1,24 @@
+const int = (v: string | undefined, d: number, min: number) => {
+  const n = parseInt(v ?? "", 10);
+  return Number.isFinite(n) ? Math.max(min, n) : d;
+};
+
+export const config = {
+  dataMode: (["auto", "live", "sample"].includes(process.env.DATA_MODE ?? "") ? process.env.DATA_MODE : "auto") as
+    | "auto"
+    | "live"
+    | "sample",
+  cacheSeconds: int(process.env.NSE_CACHE_SECONDS, 60, 20),
+  detailStocks: int(process.env.NSE_DETAIL_STOCKS, 24, 0),
+  requestGapMs: int(process.env.NSE_REQUEST_GAP_MS, 350, 100),
+  universe: process.env.NSE_UNIVERSE || "NIFTY 200",
+};
+
+/** Indices that get their own analysis tab, and their option-chain symbols. */
+export const SECTIONS: { name: string; short: string; oc?: string }[] = [
+  { name: "NIFTY 50", short: "Nifty 50", oc: "NIFTY" },
+  { name: "NIFTY BANK", short: "Bank Nifty", oc: "BANKNIFTY" },
+  { name: "NIFTY FINANCIAL SERVICES", short: "Fin Nifty", oc: "FINNIFTY" },
+  { name: "NIFTY IT", short: "Nifty IT" },
+  { name: "NIFTY MIDCAP SELECT", short: "Midcap Select", oc: "MIDCPNIFTY" },
+];
