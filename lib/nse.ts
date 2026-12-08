@@ -130,7 +130,13 @@ class NseClient {
       this.keepCookies(res.setCookie);
       const loc = res.headers.location;
       if ([301, 302, 303, 307, 308].includes(res.status) && loc) {
-        target = new URL(loc, target).toString();
+        const next = new URL(loc, target);
+        const from = new URL(target).hostname;
+        const sameSite = next.hostname === from || (next.hostname.endsWith(".nseindia.com") && from.endsWith(".nseindia.com")) || next.hostname === "nseindia.com";
+        // Never carry NSE cookies to another site, and report where we were sent: a redirect
+        // away from nseindia.com usually means a network, DNS or ISP filter is in the way.
+        if (!sameSite) throw new Error(`${from} redirected (HTTP ${res.status}) to ${next.origin}. A network, DNS or ISP filter may be redirecting NSE; the app will not follow it`);
+        target = next.toString();
         continue;
       }
       return res;
