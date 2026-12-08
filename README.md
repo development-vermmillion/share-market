@@ -121,6 +121,7 @@ Check the data feed at `GET /api/health`. It shows the data mode, last refresh, 
 | `NSE_DETAIL_STOCKS` | `24` | Candidates that get order-book, delivery and futures checks |
 | `NSE_REQUEST_GAP_MS` | `350` | Minimum gap between NSE requests |
 | `NSE_TRANSPORT` | `auto` | `auto` = Node, then the `curl` program if Node is reset or refused; `node`; `curl` |
+| `NSE_IP_FAMILY` | `auto` | `auto` tries the normal route, then IPv4 only (for broken IPv6 routes); `4` uses IPv4 only straight away |
 | `NSE_UNIVERSE` | `NIFTY 200` | Index whose stocks feed the top-10 lists (e.g. `NIFTY 500`) |
 | `NSE_BASE_URL`, `NSE_ARCHIVE_URL`, `NSE_CHART_URL` | NSE | Testing only: point at the mock server |
 

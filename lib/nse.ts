@@ -53,13 +53,13 @@ export function describeNetError(e: unknown, url?: string): string {
   return code && !base.includes(code) ? `${code}: ${base}` : base;
 }
 
-function request(url: string, headers: Record<string, string>, timeoutMs = 20000): Promise<Res> {
+function request(url: string, headers: Record<string, string>, timeoutMs = 20000, ipv4 = false): Promise<Res> {
   return new Promise((resolve, reject) => {
     let u: URL;
     try { u = new URL(url); } catch (e) { return reject(e); }
     const mod = u.protocol === "http:" ? http : https;
     const req = mod.request(
-      { protocol: u.protocol, hostname: u.hostname, port: u.port || undefined, path: u.pathname + u.search, method: "GET", headers },
+      { protocol: u.protocol, hostname: u.hostname, port: u.port || undefined, path: u.pathname + u.search, method: "GET", headers, ...(ipv4 ? { family: 4 } : {}) },
       (res) => {
         const enc = String(res.headers["content-encoding"] || "").toLowerCase();
         const stream: NodeJS.ReadableStream =
@@ -96,8 +96,8 @@ const CURL_EXIT: Record<number, string> = {
   60: "HTTPS certificate not trusted: antivirus or a company proxy may be intercepting HTTPS",
 };
 
-function curlRequest(url: string, headers: Record<string, string>, timeoutMs = 20000): Promise<Res> {
-  const args = ["-sS", "-i", "--compressed", "--max-time", String(Math.round(timeoutMs / 1000)), "--connect-timeout", "10"];
+function curlRequest(url: string, headers: Record<string, string>, timeoutMs = 20000, ipv4 = false): Promise<Res> {
+  const args = [...(ipv4 ? ["-4"] : []), "-sS", "-i", "--compressed", "--max-time", String(Math.round(timeoutMs / 1000)), "--connect-timeout", "10"];
   for (const [k, v] of Object.entries(headers)) if (!/^(accept-encoding|connection)$/i.test(k)) args.push("-H", `${k}: ${v}`);
   args.push(url);
   return new Promise((resolve, reject) => {
@@ -140,7 +140,6 @@ class NseClient {
   ) {}
   private cookies = new Map<string, string>();
   private warmedAt = 0;
-  private useCurl = config.transport === "curl";
   private queue: Promise<unknown> = Promise.resolve();
   private last = 0;
 
@@ -168,6 +167,38 @@ class NseClient {
     }
   }
 
+  /** Ways of reaching NSE, in the order they are tried until one works; the working one is remembered. */
+  private ways: ("node" | "node4" | "curl" | "curl4")[] =
+    config.transport === "curl" ? (config.ipFamily === "4" ? ["curl4"] : ["curl", "curl4"])
+    : config.transport === "node" ? (config.ipFamily === "4" ? ["node4"] : ["node", "node4"])
+    : config.ipFamily === "4" ? ["node4", "curl4"] : ["node", "node4", "curl", "curl4"];
+  private way = "";
+  private down: { at: number; msg: string } | null = null;
+
+  private async attempt(target: string, hdrs: Record<string, string>): Promise<Res> {
+    // After every way failed, answer quickly for a short while instead of waiting through them all again.
+    if (this.down && Date.now() - this.down.at < 45_000) throw new Error(this.down.msg);
+    const order = this.way ? [this.way, ...this.ways.filter((w) => w !== this.way)] : this.ways;
+    const errs: string[] = [];
+    for (const w of order) {
+      if (w.startsWith("curl") && !(await hasCurl())) continue;
+      try {
+        const t = this.way === w ? 20000 : 12000;
+        const res = w === "node" ? await request(target, hdrs, t) : w === "node4" ? await request(target, hdrs, t, true)
+          : await curlRequest(target, hdrs, t, w === "curl4");
+        this.way = w;
+        this.down = null;
+        return res;
+      } catch (e) {
+        const m = w.startsWith("curl") ? (e as Error).message : describeNetError(e, target);
+        errs.push(`${w === "node4" ? "Node (IPv4 only)" : w === "curl4" ? "curl (IPv4 only)" : w === "curl" ? "curl" : "Node"}: ${m}`);
+      }
+    }
+    const msg = errs.join(" | ");
+    this.down = { at: Date.now(), msg };
+    throw new Error(msg);
+  }
+
   /** One GET with the gap, cookies and up to 3 redirects. Network errors become readable sentences. */
   private async raw(url: string, accept?: string): Promise<Res> {
     const wait = this.last + config.requestGapMs - Date.now();
@@ -177,22 +208,7 @@ class NseClient {
     for (let hop = 0; hop < 4; hop++) {
       let res: Res;
       const hdrs = this.headers(accept);
-      if (this.useCurl) {
-        res = await curlRequest(target, hdrs);
-      } else {
-        try {
-          res = await request(target, hdrs);
-        } catch (e) {
-          const first = describeNetError(e, target);
-          if (config.transport === "node" || !(await hasCurl())) throw new Error(first);
-          try {
-            res = await curlRequest(target, hdrs);
-            this.useCurl = true; // Node is being refused but curl is not: use curl from now on
-          } catch (e2) {
-            throw new Error(`${first}. Fallback ${(e2 as Error).message}`);
-          }
-        }
-      }
+      res = await this.attempt(target, hdrs);
       this.keepCookies(res.setCookie);
       const loc = res.headers.location;
       if ([301, 302, 303, 307, 308].includes(res.status) && loc) {
@@ -258,7 +274,7 @@ class NseClient {
       const t0 = Date.now();
       try {
         const res = await this.raw(url, "text/html,application/xhtml+xml");
-        return { url, transport: this.useCurl ? "curl" : "node", ok: res.status >= 200 && res.status < 300, status: res.status, ms: Date.now() - t0, cookies: res.setCookie.length };
+        return { url, transport: this.way || undefined, ok: res.status >= 200 && res.status < 300, status: res.status, ms: Date.now() - t0, cookies: res.setCookie.length };
       } catch (e) {
         return { url, ok: false, ms: Date.now() - t0, error: (e as Error).message };
       }

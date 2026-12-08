@@ -12,6 +12,8 @@ export const config = {
   detailStocks: int(process.env.NSE_DETAIL_STOCKS, 24, 0),
   requestGapMs: int(process.env.NSE_REQUEST_GAP_MS, 350, 100),
   universe: process.env.NSE_UNIVERSE || "NIFTY 200",
+  /** "4" forces IPv4 only (fixes networks whose IPv6 route is broken). "auto" tries the normal way first, then IPv4. */
+  ipFamily: (process.env.NSE_IP_FAMILY === "4" ? "4" : "auto") as "auto" | "4",
   /** How to talk to NSE: "auto" tries Node first and falls back to the curl program if the connection is refused or reset. */
   transport: (["auto", "node", "curl"].includes(process.env.NSE_TRANSPORT ?? "") ? process.env.NSE_TRANSPORT : "auto") as "auto" | "node" | "curl",
 };
