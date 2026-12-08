@@ -81,7 +81,12 @@ Object.assign(routes, {
     return x && x.s !== "WIPRO" ? [{ symbol: x.s + "-EQ", scripcode: String(1000 + rows.indexOf(x)), segment: "EQ" }] : [];
   },
   "/v1/charts/symbolHistoricalData": (q) => {
-    const x = rows[Number(q.get("token")) - 1000];
+    // MOCK_B64_ONLY imitates the newer charting site: plain tokens answer an empty list.
+    const tok = q.get("token") || "";
+    const plain = /^\d+$/.test(tok);
+    if (process.env.MOCK_B64_ONLY && plain) return { status: true, data: [] };
+    const code = plain ? Number(tok) : Number(Buffer.from(tok, "base64").toString().split("-")[0]);
+    const x = rows[code - 1000];
     if (!x) return { status: false, data: [] };
     const { startUtc } = session();
     const ticks = path(x.s, x.prev, 10, x.last), data = [];

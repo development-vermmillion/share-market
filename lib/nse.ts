@@ -12,9 +12,11 @@ import { config } from "./config";
  * the cookie session is refreshed on 401/403 or every 20 minutes.
  * This is unofficial use of a public website; NSE can change or block it at any time.
  */
-const BASE = process.env.NSE_BASE_URL || "https://www.nseindia.com";
+// NSE moved its website and chart site from nseindia.com to nseindia.in (the old addresses answer HTTP 301).
+// The bhavcopy archive host is still on nseindia.com.
+const BASE = process.env.NSE_BASE_URL || "https://www.nseindia.in";
 /** NSE's chart site (OHLC candles with volume). It sets its own cookies. */
-const CHART_BASE = process.env.NSE_CHART_URL || "https://charting.nseindia.com";
+const CHART_BASE = process.env.NSE_CHART_URL || "https://charting.nseindia.in";
 export const ARCHIVE = process.env.NSE_ARCHIVE_URL || "https://nsearchives.nseindia.com";
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -196,9 +198,10 @@ class NseClient {
       if ([301, 302, 303, 307, 308].includes(res.status) && loc) {
         const next = new URL(loc, target);
         const from = new URL(target).hostname;
-        const sameSite = next.hostname === from || (next.hostname.endsWith(".nseindia.com") && from.endsWith(".nseindia.com")) || next.hostname === "nseindia.com";
+        const nseHost = (h: string) => /(^|\.)nseindia\.(com|in)$/.test(h);
+        const sameSite = next.hostname === from || (nseHost(next.hostname) && nseHost(from));
         // Never carry NSE cookies to another site, and report where we were sent: a redirect
-        // away from nseindia.com usually means a network, DNS or ISP filter is in the way.
+        // away from NSE's own domains (nseindia.com / nseindia.in) usually means a network, DNS or ISP filter is in the way.
         if (!sameSite) throw new Error(`${from} redirected (HTTP ${res.status}) to ${next.origin}. A network, DNS or ISP filter may be redirecting NSE; the app will not follow it`);
         target = next.toString();
         continue;

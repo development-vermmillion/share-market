@@ -18,7 +18,7 @@ Browser ──every 60 s──▶ /api/snapshot (Next.js route, Node runtime)
                               │  in-memory cache (NSE_CACHE_SECONDS), stale-while-revalidate,
                               │  one refresh at a time
                               ▼
-                       lib/live.ts ──▶ nseindia.com public JSON (cookie session, request gap)
+                       lib/live.ts ──▶ nseindia.in public JSON (cookie session, request gap)
                               │         nsearchives.nseindia.com bhavcopy CSV (10 sessions, once a day)
                               ▼
                        lib/signals.ts  buying / selling inference and ranking
@@ -82,7 +82,7 @@ Browser ──every 30 s (market open)──▶ /api/chart?kind=index|stock&symb
 | For | Tried in order | Gives |
 |---|---|---|
 | Index | `/api/NextApi/apiClient?functionName=getGraphChart&type=NIFTY%2050&flag=1D`, then `/api/chart-databyindex?index=NIFTY%2050&indices=true` | price ticks (an index has no volume) |
-| Stock | `charting.nseindia.com/v1/charts/symbolHistoricalData` (token from `/v1/exchanges/symbolsDynamic`), then `GetQuoteApi?functionName=getSymbolChartData&symbol=SBIN-EQ&days=1D`, then `/api/chart-databyindex?index=SBINEQN` | 1-minute OHLC with volume; the fallbacks give ticks without volume |
+| Stock | `charting.nseindia.in/v1/charts/symbolHistoricalData` (token from `/v1/exchanges/symbolsDynamic`), then `GetQuoteApi?functionName=getSymbolChartData&symbol=SBIN-EQ&days=1D`, then `/api/chart-databyindex?index=SBINEQN` | 1-minute OHLC with volume; the fallbacks give ticks without volume |
 
 Ticks are grouped into candles from the 9:15 open. NSE's tick timestamps are usually IST written as UTC; the code detects that and converts.
 If every source fails: `DATA_MODE=auto` draws **sample candles**, labelled "Sample" on the chart; `DATA_MODE=live` returns 503; an unknown
@@ -94,9 +94,9 @@ real NSE responses yet.** If charts show "Sample" while the rest of the app is l
 ## Requirements
 
 - Node.js 20.9 or newer (22 LTS recommended)
-- A server that can reach `www.nseindia.com`. **NSE blocks many cloud and data-centre IP ranges.** A server in India,
+- A server that can reach `www.nseindia.in` (NSE moved from nseindia.com; the old address redirects there). **NSE blocks many cloud and data-centre IP ranges.** A server in India,
   or a home/office machine, works far more reliably than a US cloud region or serverless platform. Check with
-  `curl -I https://www.nseindia.com` from the server before deploying.
+  `curl -I https://www.nseindia.in` from the server before deploying.
 
 ## Run it
 
@@ -130,7 +130,7 @@ Open **http://localhost:3000/api/health?probe=1**. The `probe` part makes one te
 
 | `probe.error` / `lastError` | Meaning and fix |
 |---|---|
-| `ENOTFOUND` / DNS lookup failed | No internet or DNS problem on this machine. Check the connection, then try `ping www.nseindia.com`. |
+| `ENOTFOUND` / DNS lookup failed | No internet or DNS problem on this machine. Check the connection, then try `ping www.nseindia.in`. |
 | `ECONNRESET` / connection reset | NSE, a firewall, a VPN or antivirus closed the connection. Turn off the VPN, try another network (home Wi-Fi or a phone hotspot), and pause HTTPS scanning in antivirus. |
 | `ETIMEDOUT` / no answer | The network blocks or drops the connection. Same checks as above. |
 | `UNABLE_TO_VERIFY_LEAF_SIGNATURE` or other certificate errors | A company proxy or antivirus is replacing HTTPS certificates. Export its root certificate and start with `NODE_EXTRA_CA_CERTS=/path/to/cert.pem npm start`. |

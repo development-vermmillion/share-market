@@ -12,7 +12,7 @@ import { CLOSE_SEC, IST_OFFSET, OPEN_SEC, istDay, resample, ticksToCandles, type
  *   1. /api/NextApi/apiClient?functionName=getGraphChart&type=NIFTY%2050&flag=1D   → { data: { grapthData: [[ms, price], …] } }
  *   2. /api/chart-databyindex?index=NIFTY%2050&indices=true                         → { grapthData: [[ms, price], …] } (older endpoint)
  * Stocks:
- *   1. charting.nseindia.com /v1/charts/symbolHistoricalData (1-minute OHLC with volume; needs the symbol's token from
+ *   1. charting.nseindia.in /v1/charts/symbolHistoricalData (1-minute OHLC with volume; needs the symbol's token from
  *      /v1/exchanges/symbolsDynamic)
  *   2. /api/NextApi/apiClient/GetQuoteApi?functionName=getSymbolChartData&symbol=RELIANCE-EQ&days=1D → { grapthData: [[ms, price, flag], …] }
  *   3. /api/chart-databyindex?index=RELIANCEEQN (older endpoint)
@@ -88,16 +88,36 @@ async function chartingToken(symbol: string) {
   return String(tok);
 }
 
+/** Today's date in India as DDMMYYYY (part of the newer chart token). */
+function istDDMMYYYY() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", day: "2-digit", month: "2-digit", year: "numeric" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return `${p.day}${p.month}${p.year}`;
+}
+
 async function stockOhlc(symbol: string): Promise<Candle[]> {
-  const token = await chartingToken(symbol);
+  const scrip = await chartingToken(symbol);
   const to = Math.floor(Date.now() / 1000);
   const from = to - 5 * 86400; // covers weekends: the last session is picked out below
-  const j: any = await nseChart.json(
-    `/v1/charts/symbolHistoricalData?fromDate=${from}&toDate=${to}&symbol=${encodeURIComponent(symbol + "-EQ")}&token=${token}&symbolType=Equity&chartType=I&timeInterval=1`,
-  );
-  const rows: any[] = Array.isArray(j?.data) ? j.data : Array.isArray(j) ? j : [];
+  // After NSE's move to nseindia.in, some deployments answer an empty list for the plain token. Others want
+  // base64("<scripcode>-<DDMMYYYY>"), and the interval in seconds (60) instead of minutes (1). Try each way.
+  const tokens: string[] = [scrip, Buffer.from(`${scrip}-${istDDMMYYYY()}`).toString("base64")];
+  let rows: any[] = [];
+  const errs: string[] = [];
+  outer: for (const interval of [60, 1]) {
+    for (const token of tokens) {
+      try {
+        const j: any = await nseChart.json(
+          `/v1/charts/symbolHistoricalData?fromDate=${from}&toDate=${to}&symbol=${encodeURIComponent(symbol + "-EQ")}&token=${encodeURIComponent(token)}&symbolType=Equity&chartType=I&timeInterval=${interval}`,
+        );
+        const r: any[] = Array.isArray(j?.data) ? j.data : Array.isArray(j) ? j : [];
+        if (r.some((x) => num(x.time) != null && num(x.close) != null)) { rows = r; break outer; }
+      } catch (e) {
+        errs.push((e as Error).message);
+      }
+    }
+  }
   const ok = rows.filter((r) => num(r.time) != null && num(r.close) != null);
-  if (!ok.length) throw new Error("no candles in response");
+  if (!ok.length) throw new Error(errs.length ? errs[0] : "no candles in response");
   const ts = toUtcSeconds(ok.map((r) => num(r.time)!));
   const candles = ok.map((r, i) => {
     const c = num(r.close)!;
