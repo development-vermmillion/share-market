@@ -4,6 +4,7 @@ const TERMS: [string, string][] = [
   ["BUY / SELL / WAIT (indices)", "Five clues are scored: today's move (±1 or ±2 if over 0.8%), position in the day's range (top 30% +1, bottom 30% −1), breadth (65%+ of member stocks rising +1, 65%+ falling −1), heavy-volume buying vs selling inside the index (at least 3 more stocks on one side ±1) and put-call ratio (½ point). Total +2.5 or more = BUY, −2.5 or less = SELL, otherwise WAIT."],
   ["BUY / SELL / WAIT (stocks)", "BUY when the stock's volume-based signal reads Buying, SELL when it reads Selling, WAIT otherwise. SELL means: if you hold it, consider exiting; if you don't, avoid buying it today."],
   ["Entry, stop-loss, target", "Entry is the current price. Stop-loss sits just beyond today's low (BUY) or high (SELL), kept between 0.7% and 3% away for stocks and 0.4% to 1.5% for indices. Target is twice that distance (1 : 2 risk to reward). These are simple rules, not predictions."],
+  ["Prediction (Bullish / Neutral / Bearish)", "A rule-based outlook for the next 1 to 5 sessions. Trend (20- and 50-day averages), momentum (RSI, MACD), today's call, breadth and FII flows add or remove points; +2 or more is Bullish, −2 or less is Bearish. India VIX and recent swings set the likely range and can lower confidence. It is not a forecast: the rules are often wrong, and news can override them."],
   ["What changed", "Each refresh is compared with the previous one on this device. When an index, a top-3 stock or a watchlist stock flips (for example WAIT → BUY), a yellow note shows it for 30 minutes."],
   ["Buying / Selling signal", "Our reading of public data that a stock is seeing unusually heavy buying or selling today. It is an inference from volume and price, not a record of who traded, and it cannot tell big investors from many small ones."],
   ["Confidence dots", "1 dot: a few clues agree, or volume is below normal. 2 dots: several clues agree on above-normal volume. 3 dots: most of the checks (volume, price, day range, delivery, orders, futures) point the same way."],
@@ -32,7 +33,7 @@ export default function Learn() {
         ))}
       </div>
       <Note>
-        This dashboard shows what has already happened today. It does not predict prices and it never places orders. Data comes from NSE&apos;s
+        Most of this dashboard shows what has already happened today. The Prediction tab gives a rule-based outlook, not a price forecast, and nothing here places orders. Data comes from NSE&apos;s
         public website, which can lag or change; check anything that matters with your broker. Most people who trade actively lose money.
       </Note>
     </div>

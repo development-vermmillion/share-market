@@ -120,7 +120,7 @@ export async function buildLive(): Promise<Snapshot> {
       await fn();
       status[key] = "ok";
     } catch (e) {
-      status[key] = `failed: ${(e as Error).message?.slice(0, 100) || "error"}`;
+      status[key] = `failed: ${(e as Error).message?.slice(0, 400) || "error"}`;
     }
   };
   let market = marketState();

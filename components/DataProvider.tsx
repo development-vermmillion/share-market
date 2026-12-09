@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { Snapshot } from "@/lib/types";
 
-type Ctx = { data: Snapshot | null; error: string | null; loading: boolean; refresh: () => void; nextIn: number };
+type Ctx = { data: Snapshot | null; error: string | null; loading: boolean; refresh: (force?: boolean) => void; nextIn: number };
 const DataCtx = createContext<Ctx>({ data: null, error: null, loading: true, refresh: () => {}, nextIn: 0 });
 
 const EVERY = Math.max(15, Number(process.env.NEXT_PUBLIC_REFRESH_SECONDS) || 60);
@@ -14,12 +14,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [nextIn, setNextIn] = useState(EVERY);
   const busy = useRef(false);
 
-  const refresh = useCallback(async () => {
+  /** force = the refresh button: the server starts a new NSE session and fetches now instead of answering from cache. */
+  const refresh = useCallback(async (force = false) => {
     if (busy.current) return;
     busy.current = true;
     setLoading(true);
     try {
-      const res = await fetch("/api/snapshot", { cache: "no-store" });
+      const res = await fetch(force ? "/api/snapshot?force=1" : "/api/snapshot", { cache: "no-store" });
       const j = await res.json();
       if (!res.ok) throw new Error(j?.error || `Server answered ${res.status}`);
       setData(j);

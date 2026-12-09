@@ -6,6 +6,7 @@ A plain-language dashboard for the Indian stock market (NSE):
 - **Volume-based inference**: each stock is checked for unusual volume (vs its own 10-session average, adjusted for time of day), price direction, position in the day's range, delivery %, order-book imbalance and futures open interest.
 - **Big players**: FII and DII cash-market flows, bulk and block deals with client names, heaviest money flow, and futures positioning (long build-up, short build-up, short covering, long unwinding).
 - **Index analysis**: Nifty 50, Bank Nifty, Fin Nifty, Nifty IT and Midcap Select separately: points contributed by each stock, breadth, put-call ratio and option call/put walls, gainers and losers, plus every NSE index.
+- **Prediction**: a rule-based outlook for the next 1–5 sessions per index (Bullish / Neutral / Bearish, confidence, support and resistance, likely weekly range, what would change the view), plus the stocks with the strongest and weakest setups. Indicator-driven, not a forecast.
 - Light and dark themes, works on phones, refreshes itself every minute.
 
 > **Educational only. Not investment advice.** The app reads public data and does arithmetic. It never places orders.
@@ -91,6 +92,33 @@ stock symbol returns 404 while live data is working. `/api/health` shows which c
 These endpoint and field names come from open-source NSE clients (stock-nse-india 1.4) and the mock server; **they have not been checked against
 real NSE responses yet.** If charts show "Sample" while the rest of the app is live, open `/api/health` and look at `charts.lastSources`.
 
+## Prediction tab (rule-based outlook)
+
+`/prediction`, served by `GET /api/outlook` (`lib/outlook.ts`, `lib/indicators.ts`, `lib/history.ts`).
+
+For each of the five indices, evidence adds or removes points:
+
+| Evidence | Points |
+|---|---|
+| Trend: price above / below its 20-day average, 20-day above / below the 50-day (or the 20-day's slope with < 50 sessions) | ±2 |
+| Momentum: RSI(14) 60+ up, ≤ 40 down; above 75 or below 25 counts only ¼ (stretched markets often pause) | ±1 |
+| MACD(12, 26, 9) above / below its signal line, widening or narrowing | ±1 |
+| Today's BUY / SELL / WAIT index call (`lib/advice.ts`) | ±1.5 |
+| Breadth: share of the index's stocks above their own 20-day average | ±1 |
+| FII net cash flow of ₹1,000 cr or more | ±½ |
+
+Total ≥ +2 = Bullish, ≤ −2 = Bearish, otherwise Neutral. Confidence comes from the size of the total and how much
+of the evidence agrees; it drops a step when India VIX is ≥ 20 or up 8%+ today, and is Low with < 20 sessions of history.
+Levels are pivot points, 20/50-day averages, the 20-day high/low, today's range and option call/put walls. The likely
+weekly range is one standard deviation of the last 20 daily moves × √5. Stock setups add trend, RSI, 20-day breakouts,
+the 5-session move and today's volume signal.
+
+Daily history comes from NSE's end-of-day archive: `content/indices/ind_close_all_DDMMYYYY.csv` (60 sessions) and
+`products/content/sec_bhavdata_full_DDMMYYYY.csv` (30 sessions), loaded once a day in the background through the same
+rate-limited client (about a minute the first time; the page shows progress and firms up as it loads). Stock bars are
+adjusted for splits and bonuses using NSE's `PREV_CLOSE`. Sample mode uses made-up history, labelled as such; real prices
+never get made-up history. Sensex is a BSE index and isn't covered. The rules have **not** been backtested.
+
 ## Requirements
 
 - Node.js 20.9 or newer (22 LTS recommended)
@@ -123,6 +151,7 @@ Check the data feed at `GET /api/health`. It shows the data mode, last refresh, 
 | `NSE_TRANSPORT` | `auto` | `auto` = Node, then the `curl` program if Node is reset or refused; `node`; `curl` |
 | `NSE_IP_FAMILY` | `auto` | `auto` tries the normal route, then IPv4 only (for broken IPv6 routes); `4` uses IPv4 only straight away |
 | `NSE_UNIVERSE` | `NIFTY 200` | Index whose stocks feed the top-10 lists (e.g. `NIFTY 500`) |
+| `HISTORY_INDEX_SESSIONS`, `HISTORY_STOCK_SESSIONS` | `60`, `30` | Daily sessions of history the Prediction tab loads |
 | `NSE_BASE_URL`, `NSE_ARCHIVE_URL`, `NSE_CHART_URL` | NSE | Testing only: point at the mock server |
 
 ## Troubleshooting: the app shows "Sample data"
@@ -180,12 +209,13 @@ npm run dev:mock               # terminal 2, app on :3000 reading the mock
 - `npm run build` and type checks pass (Next.js 16.4, React 19.2, TypeScript 5.9).
 - The full live pipeline (cookie session, every endpoint above, bhavcopy history, signals, caching, sample fallback when NSE is unreachable) was tested **against the mock server only**.
 - Charts (Dec 8 2026): all five chart sources, the IST timestamp conversion, 1/5/15/30-minute grouping, source fallbacks (WIPRO and INDIA VIX in the mock), sample fallback, `DATA_MODE=live` 503 and unknown-symbol 404 were tested against the mock server only.
+- Prediction (Dec 9 2026): build passes; tested in sample mode and against the mock server (which now also serves `ind_close_all` and priced bhavcopy files), including the progressive history load.
 - It has **not** yet been run against the real nseindia.com. NSE was not reachable from the build environment. NSE changes its endpoints from time to time; if a source fails, `/api/health` and the status list show which one, and the rest of the dashboard keeps working.
 
 ## Project layout
 
 ```
-app/                 pages: calls, charts, market, signals, big-players, indices, learn; api/snapshot, api/chart, api/health
+app/                 pages: calls, charts, market, signals, big-players, indices, prediction, learn; api/snapshot, api/chart, api/outlook, api/health
 components/          Shell (navigation, theme, clock, data badge), UI cards, charts (Recharts)
 lib/nse.ts           NSE client: cookies, headers, request queue, retries
 lib/bhav.ts          10-session volume and delivery history from bhavcopy files
@@ -195,6 +225,10 @@ lib/sample.ts        labelled sample data
 lib/snapshot.ts      cache, refresh and fallback logic
 lib/chart.ts         intraday chart data from NSE, cache, sample candles
 lib/candles.ts       ticks → 1/5/15/30-minute candles
+lib/indicators.ts    SMA, EMA, RSI, MACD, ATR, pivots on daily bars
+lib/history.ts       daily index and stock history from NSE's archive (background, once a day)
+lib/outlook.ts       Prediction tab: scoring, bias, confidence, levels, stock setups
+lib/sample-history.ts  labelled sample history for sample mode
 components/PriceChart.tsx  line / candle chart with volume and levels
 scripts/mock-nse.mjs mock NSE server for offline testing
 ```
@@ -202,6 +236,6 @@ scripts/mock-nse.mjs mock NSE server for offline testing
 ## Limits
 
 - NSE does not publish who is buying or selling during the day. FII and DII figures arrive in the evening; bulk deals at the end of the day.
-- The signals describe what has already happened today. They do not predict prices.
+- The signals describe what has already happened today. The Prediction tab is a rule-based outlook from indicators, not a forecast, and its rules have not been backtested.
 - Exchange holidays are not modelled in the clock.
 - Data from NSE's website can lag; check anything that matters with your broker. Not a SEBI-registered adviser.
