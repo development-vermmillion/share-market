@@ -122,14 +122,16 @@ function indClose(dd) {
   })].join("\n");
 }
 
-let hits = 0;
+let hits = 0, cookieSeq = 0;
+const perSession = new Map();
 http.createServer((req, res) => {
   const u = new URL(req.url, "http://x");
   hits++;
   if (process.env.MOCK_RESET_NODE && req.headers.connection) { req.socket.destroy(); return; } // imitates a server that drops Node-style requests
   if (process.env.MOCK_REDIRECT && u.pathname === "/") { res.writeHead(302, { Location: "http://127.0.0.1:4010/" }); return res.end(); }
   if (u.pathname === "/" || u.pathname.startsWith("/market-data")) {
-    res.writeHead(200, { "Content-Type": "text/html", "Set-Cookie": ["nsit=mock123; Path=/; HttpOnly", "bm_sv=xyz; Path=/"] });
+    cookieSeq++;
+    res.writeHead(200, { "Content-Type": "text/html", "Set-Cookie": [`nsit=mock${cookieSeq}; Path=/; HttpOnly`, "bm_sv=xyz; Path=/"] });
     return res.end("<html>home</html>");
   }
   if (u.pathname.startsWith("/products/content/")) {
@@ -140,7 +142,13 @@ http.createServer((req, res) => {
   if (mi) { res.writeHead(200, { "Content-Type": "text/csv" }); return res.end(indClose(mi[1])); }
   const fn = routes[u.pathname];
   if (fn) {
-    if (!/nsit=mock123/.test(req.headers.cookie || "")) { res.writeHead(401); return res.end("{}"); }
+    const sid = /nsit=(mock\d+)/.exec(req.headers.cookie || "")?.[1];
+    if (!sid) { res.writeHead(401); return res.end("{}"); }
+    // MOCK_FLAG_AFTER=N imitates NSE's edge distrusting a session: after N API calls on one cookie, every request
+    // carrying that cookie gets its connection reset, until the client fetches the home page for new cookies.
+    const used = (perSession.get(sid) ?? 0) + 1;
+    perSession.set(sid, used);
+    if (process.env.MOCK_FLAG_AFTER && used > Number(process.env.MOCK_FLAG_AFTER)) { req.socket.destroy(); return; }
     // Like NSE, answer compressed when the client accepts it.
     const body = JSON.stringify(fn(u.searchParams));
     if (/gzip/.test(req.headers["accept-encoding"] || "")) {

@@ -1,6 +1,7 @@
 import "server-only";
 import { config } from "./config";
 import { buildLive } from "./live";
+import { nse } from "./nse";
 import { buildSample } from "./sample";
 import type { Snapshot } from "./types";
 
@@ -30,9 +31,32 @@ async function refresh(): Promise<Snapshot> {
   }
 }
 
+let lastForce = 0;
+
+/**
+ * Manual refresh (the ↻ button): start a new NSE session and fetch now, ignoring the cache, and wait for the result
+ * (up to 30 s) instead of answering with the old snapshot. Limited to one forced fetch every 10 s.
+ */
+export async function forceSnapshot(): Promise<Snapshot> {
+  if (config.dataMode === "sample" || Date.now() - lastForce < 10_000) return getSnapshot();
+  lastForce = Date.now();
+  if (!st.refreshing) {
+    nse.reset();
+    st.at = 0;
+    st.failedAt = undefined;
+  }
+  const p = getSnapshot();
+  if (!st.refreshing) return p;
+  const timeout = new Promise<Snapshot | null>((r) => setTimeout(() => r(null), 30_000));
+  const done = await Promise.race([st.refreshing.catch(() => null), timeout]);
+  return done ?? (await p);
+}
+
 export async function getSnapshot(): Promise<Snapshot> {
   const fresh = Date.now() - st.at < config.cacheSeconds * 1000;
-  if (st.snap && fresh) return st.snap;
+  // After a failed refresh (stale data), try again sooner than the normal cache time.
+  const stale = st.snap?.mode === "stale" && Date.now() - st.at >= 20_000;
+  if (st.snap && fresh && !stale) return st.snap;
   // DATA_MODE=live with nothing cached: don't hit NSE again on every request after a failure.
   if (!st.snap && !st.refreshing && st.failedAt && Date.now() - st.failedAt < config.cacheSeconds * 1000) {
     throw new Error(st.lastError || "NSE request failed");

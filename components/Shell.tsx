@@ -49,7 +49,7 @@ function DataBadge() {
         {data ? `as of ${timeIST(data.generated)} · next in ${nextIn}s` : ""}
       </span>
       <button
-        onClick={refresh}
+        onClick={() => refresh(true)}
         className="grid h-11 w-11 place-items-center rounded-full text-muted transition hover:bg-surface hover:text-strong"
         aria-label="Refresh now"
       >

@@ -18,6 +18,8 @@ const BASE = process.env.NSE_BASE_URL || "https://www.nseindia.in";
 /** NSE's chart site (OHLC candles with volume). It sets its own cookies. */
 const CHART_BASE = process.env.NSE_CHART_URL || "https://charting.nseindia.in";
 export const ARCHIVE = process.env.NSE_ARCHIVE_URL || "https://nsearchives.nseindia.com";
+/** How long one cookie session is used before it is renewed. */
+const SESSION_MS = 10 * 60_000;
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
@@ -59,7 +61,9 @@ function request(url: string, headers: Record<string, string>, timeoutMs = 20000
     try { u = new URL(url); } catch (e) { return reject(e); }
     const mod = u.protocol === "http:" ? http : https;
     const req = mod.request(
-      { protocol: u.protocol, hostname: u.hostname, port: u.port || undefined, path: u.pathname + u.search, method: "GET", headers, ...(ipv4 ? { family: 4 } : {}) },
+      // agent: false = a fresh connection for every request. Node 19+ keeps sockets alive by default, and NSE's edge
+      // silently closes idle ones, so a reused socket fails with ECONNRESET.
+      { protocol: u.protocol, hostname: u.hostname, port: u.port || undefined, path: u.pathname + u.search, method: "GET", headers, agent: false, ...(ipv4 ? { family: 4 } : {}) },
       (res) => {
         const enc = String(res.headers["content-encoding"] || "").toLowerCase();
         const stream: NodeJS.ReadableStream =
@@ -149,7 +153,7 @@ class NseClient {
       Accept: accept,
       "Accept-Language": "en-IN,en;q=0.9",
       "Accept-Encoding": "gzip, deflate, br",
-      Connection: "keep-alive",
+      Connection: "close",
       Referer: this.referer,
       "Sec-Fetch-Dest": accept.startsWith("text/html") ? "document" : "empty",
       "Sec-Fetch-Mode": accept.startsWith("text/html") ? "navigate" : "cors",
@@ -246,11 +250,33 @@ class NseClient {
     return p;
   }
 
+  /**
+   * Forget the session (cookies, remembered transport, the "NSE is down" pause), so the next request starts fresh.
+   * Used by the manual refresh button.
+   */
+  reset() {
+    this.cookies.clear();
+    this.warmedAt = 0;
+    this.down = null;
+    this.way = "";
+  }
+
   json<T = any>(path: string): Promise<T> {
     return this.run(async () => {
-      if (!this.warmedAt || Date.now() - this.warmedAt > 20 * 60_000) await this.warm();
+      if (!this.warmedAt || Date.now() - this.warmedAt > SESSION_MS) await this.warm();
       for (let attempt = 0; attempt < 2; attempt++) {
-        const res = await this.raw(this.base + path);
+        let res: Res;
+        try {
+          res = await this.raw(this.base + path);
+        } catch (e) {
+          // NSE's edge answers a session it has stopped trusting by resetting the connection (ECONNRESET), on every
+          // transport, until new cookies are fetched. Before this fix that lasted until the 20-minute session renewal.
+          // So: on a network failure with a session older than a minute, start a new session and retry once.
+          if (attempt || Date.now() - this.warmedAt < 60_000) throw e;
+          this.down = null;
+          await this.warm();
+          continue;
+        }
         if (res.status >= 200 && res.status < 300) {
           const text = res.body.toString("utf8");
           try {

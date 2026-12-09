@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
-import { getSnapshot } from "@/lib/snapshot";
+import { forceSnapshot, getSnapshot } from "@/lib/snapshot";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export async function GET() {
+/** GET /api/snapshot; ?force=1 (the refresh button) starts a new NSE session and fetches now. */
+export async function GET(req: Request) {
   try {
-    const snap = await getSnapshot();
+    const force = new URL(req.url).searchParams.get("force") === "1";
+    const snap = force ? await forceSnapshot() : await getSnapshot();
     return NextResponse.json(snap, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return NextResponse.json(
