@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { BellRing, BookOpen, Building2, CandlestickChart, ChartColumn, LayoutGrid, Plus, TrendingDown, TrendingUp, X } from "lucide-react";
+import { BellRing, BookOpen, Building2, CandlestickChart, ChartColumn, LayoutGrid, Plus, Telescope, TrendingDown, TrendingUp, X } from "lucide-react";
 import { useData } from "@/components/DataProvider";
 import { Card, Loading } from "@/components/ui";
 import { ActionBadge, CallCard, useStored } from "@/components/calls";
@@ -159,13 +159,14 @@ export default function Home() {
       <section>
         <h2 className="mb-1 text-lg font-semibold">More details</h2>
         <p className="mb-3 text-sm text-muted">The full tables and charts behind these calls.</p>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
           {[
             { href: "/charts", label: "Charts", d: "Line or candles, 1m to 30m", I: CandlestickChart },
             { href: "/market", label: "Market overview", d: "Mood, sectors, FII/DII, signal feed", I: LayoutGrid },
             { href: "/indices", label: "Index details", d: "Movers, breadth, option walls", I: ChartColumn },
             { href: "/signals", label: "Top 10 buying & selling", d: "Every stock with its reasons", I: TrendingUp },
             { href: "/big-players", label: "Big players", d: "FII/DII, bulk and block deals", I: Building2 },
+            { href: "/prediction", label: "Prediction", d: "Outlook for the next sessions", I: Telescope },
             { href: "/learn", label: "How calls are made", d: "What each clue means", I: BookOpen },
           ].map(({ href, label, d, I }) => (
             <Link key={href} href={href} className="card card-hover !p-4">

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Activity, BookOpen, Building2, CandlestickChart, ChartColumn, LayoutGrid, Moon, RefreshCw, Sun, Target, TrendingUp } from "lucide-react";
+import { Activity, BookOpen, Building2, CandlestickChart, ChartColumn, LayoutGrid, Moon, RefreshCw, Sun, Target, Telescope, TrendingUp } from "lucide-react";
 import { useData } from "./DataProvider";
 import { marketState, istParts } from "@/lib/market-time";
 import { timeIST } from "@/lib/format";
@@ -14,6 +14,7 @@ const NAV = [
   { href: "/indices", label: "Index details", short: "Indices", icon: ChartColumn, mobile: true },
   { href: "/signals", label: "Buying & selling", short: "Stocks", icon: TrendingUp, mobile: true },
   { href: "/big-players", label: "Big players", short: "Big players", icon: Building2, mobile: true },
+  { href: "/prediction", label: "Prediction", short: "Predict", icon: Telescope, mobile: true },
   { href: "/learn", label: "How it works", short: "Help", icon: BookOpen, mobile: false },
 ];
 
@@ -134,14 +135,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <p>
             <b className="text-ink">Educational only. Not investment advice.</b> This app reads public NSE data and does arithmetic; it never places orders.
             BUY, SELL and WAIT calls and the &ldquo;buying&rdquo; and &ldquo;selling&rdquo; signals are inferences from price, volume, delivery and open interest, not confirmed
-            orders from any investor, and not forecasts. Data from NSE&apos;s website is unofficial for this use and can lag. Not a
+            orders from any investor, and not forecasts. The Prediction tab is a rule-based outlook from indicators, not a guaranteed forecast. Data from NSE&apos;s website is unofficial for this use and can lag. Not a
             SEBI-registered adviser. Market hours 9:15 AM–3:30 PM IST, Mon–Fri; exchange holidays are not modelled.
           </p>
         </footer>
       </div>
 
       {/* Mobile bottom tab bar, app style */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Sections">
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Sections">
         {NAV.filter((n) => n.mobile).map(({ href, label, short, icon: I }) => {
           const on = path === href;
           return (

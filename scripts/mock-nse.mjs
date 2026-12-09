@@ -98,9 +98,28 @@ Object.assign(routes, {
   },
 });
 
-function bhav() {
+// Daily closes for the history files: each symbol trends gently, ending near its previous close.
+function dayCloseOf(key, base, ddmmyyyy) {
+  const t = Date.UTC(+ddmmyyyy.slice(4), +ddmmyyyy.slice(2, 4) - 1, +ddmmyyyy.slice(0, 2));
+  const back = Math.max(0, Math.round((Date.now() - t) / 86400e3));
+  let h = 0; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  const trend = ((Math.abs(h) % 7) - 3) * 0.0015, wig = Math.sin(back * 1.7 + h) * 0.006;
+  return base * Math.exp(-trend * back + wig);
+}
+function bhav(dd = "04122026") {
   const head = "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER";
-  return [head, ...rows.map((x) => `${x.s}, EQ, 04-Dec-2026, 1, 1, 1, 1, 1, 1, 1, ${Math.round(x.avgQ)}, 1, 1, 1, 40.5`)].join("\n");
+  return [head, ...rows.map((x) => {
+    const c = dayCloseOf(x.s, x.prev, dd), f = (v) => v.toFixed(2);
+    return `${x.s}, EQ, 04-Dec-2026, ${f(c * 0.997)}, ${f(c * 0.998)}, ${f(c * 1.008)}, ${f(c * 0.99)}, ${f(c)}, ${f(c)}, ${f(c)}, ${Math.round(x.avgQ)}, 1, 1, 1, 40.5`;
+  })].join("\n");
+}
+function indClose(dd) {
+  const head = "Index Name,Index Date,Open Index Value,High Index Value,Low Index Value,Closing Index Value,Points Change,Change(%),Volume,Turnover (Rs. Cr.),P/E,P/B,Div Yield";
+  const names = ["Nifty 50", "Nifty Bank", "Nifty Financial Services", "Nifty IT", "Nifty Midcap Select", "India VIX"];
+  return [head, ...names.map((n, i) => {
+    const c = dayCloseOf(n, 19950 + i * 1000, dd);
+    return `${n},${dd.slice(0, 2)}-${dd.slice(2, 4)}-${dd.slice(4)},${(c * 0.998).toFixed(2)},${(c * 1.006).toFixed(2)},${(c * 0.993).toFixed(2)},${c.toFixed(2)},0,0,0,0,0,0,0`;
+  })].join("\n");
 }
 
 let hits = 0;
@@ -114,8 +133,11 @@ http.createServer((req, res) => {
     return res.end("<html>home</html>");
   }
   if (u.pathname.startsWith("/products/content/")) {
-    if (/sec_bhavdata_full_\d{8}\.csv/.test(u.pathname)) { res.writeHead(200, { "Content-Type": "text/csv" }); return res.end(bhav()); }
+    const m = /sec_bhavdata_full_(\d{8})\.csv/.exec(u.pathname);
+    if (m) { res.writeHead(200, { "Content-Type": "text/csv" }); return res.end(bhav(m[1])); }
   }
+  const mi = /^\/content\/indices\/ind_close_all_(\d{8})\.csv$/.exec(u.pathname);
+  if (mi) { res.writeHead(200, { "Content-Type": "text/csv" }); return res.end(indClose(mi[1])); }
   const fn = routes[u.pathname];
   if (fn) {
     if (!/nsit=mock123/.test(req.headers.cookie || "")) { res.writeHead(401); return res.end("{}"); }
